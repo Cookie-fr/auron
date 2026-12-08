@@ -1,35 +1,38 @@
+
 include "windows.aurh";
 include "cprofile.aurh";
 include "os.aurh";
-public let game_version = "1.0" ;
-public let os = os.name;
 
-
+public let game_version = "1.0";
+public let game_os = os.name;
+public let game_win = 0;
 
 print "GAME LIB Version " + game_version;
-print "USING Windows Lib version:" + str(AURON_WINDOWS_VERSION);
+print "USING Windows Lib version: " + str(AURON_WINDOWS_VERSION);
 
-func init(title, x,y) {
-   public let game_win = Windows(title,x,y);
+func init(title, x, y) {
+    game_win = Windows(title, x, y);
+    return game_win;
 }
 
 func square(n) {
-  return n * n;
+    return n * n;
 }
 
 func cube(n) {
-  return n * n *n;
+    return n * n * n;
 }
 
-func config(win,full, theme) {
-
+func config(win, full, theme) {
+    return;
 }
-
 
 func destroy(w) {
-  Close(w);
+    Close(w);
+    return;
 }
 
 func loop() {
     Mainloop(game_win);
+    return;
 }
