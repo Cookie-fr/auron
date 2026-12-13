@@ -20,12 +20,12 @@ Tu t'appuies uniquement sur la spécification ci-dessous. Si une fonction, une c
 - Commentaires : `//` ou `#` jusqu'à la fin de la ligne. Un `//` dans une chaîne reste du texte.
 - Les noms sont sensibles à la casse. Un nom commence par une lettre ou `_`, puis contient des lettres, chiffres ou `_`.
 - Mots réservés (ne peuvent pas servir de nom) :
-  `let local private public func return include enum class extends this super repeat print input if else while for in true false`
+  `let local private public func return include enum class extends this super repeat print input if else while for in true false halt continue attempt rescue elif isnt`
 - `null` n'est **pas** un mot-clé ni un littéral. La valeur nulle n'existe que comme résultat d'une fonction sans `return` (ou avec `return;`).
 - `repeat` est réservé mais n'a pas de syntaxe : ne l'utilise pas.
-- Les blocs utilisent `{ }`. Pas de `elif` ni de `else if` : on imbrique un `if` dans le `else`.
-- Pas de `break` ni de `continue`. Pour sortir plus tôt, rends la condition fausse ou utilise une fonction avec `return`.
-- Pas de syntaxe `liste[i]` : utilise `get` et `set`.
+- Les blocs utilisent `{ }`. `elif (cond) { }` est un raccourci de `else if (cond) { }`, et `else if` est aussi accepté.
+- `halt;` sort de la boucle `while` ou `for` la plus proche. `continue;` passe au tour suivant (dans `while` comme dans `for`). Hors boucle, c'est une erreur. Pour sortir d'une fonction, utilise `return`.
+- `liste[i]` lit un élément (équivalent de `get(liste, i)`). Pour écrire, utilise `set(liste, i, v)` : `liste[i] = v` n'existe pas.
 - Pas d'imbrication de `func` ni de `class` dans un bloc.
 
 ## Chaînes et échappements
@@ -52,7 +52,7 @@ Les chaînes sont entre guillemets doubles `"..."`. Échappements reconnus : `\n
 
 ## Valeurs fausses
 
-Dans une condition (`if`, `while`, `&&`, `||`, `!`, `bool`, `not`), sont fausses : `false`, le nul, `0`, `0.0`, `""`, `[]`. Tout le reste est vrai, y compris un objet.
+Dans une condition (`if`, `while`, `&&`, `||`, `!`, `isnt`, `bool`, `not`), sont fausses : `false`, le nul, `0`, `0.0`, `""`, `[]`. Tout le reste est vrai, y compris un objet.
 
 ## Conversions
 
@@ -89,14 +89,14 @@ Auron ne convertit **jamais** automatiquement. `"Score : " + 10` est une erreur 
 
 ## Logique
 
-- `!` : non (unaire).
+- `!` ou `isnt` : non (unaire, identiques).
 - `&&` : et. `||` : ou. Ils évaluent la partie droite seulement si nécessaire et renvoient toujours `true` ou `false`.
 - `&` seul et `|` seul sont refusés : utilise `&&` et `||`.
 
 ## Priorité (de la plus forte à la plus faible)
 
 1. Parenthèses, appels de fonction, accès `.`
-2. Unaires `!` `-`
+2. Unaires `!` `isnt` `-`
 3. `*` `/` `%`
 4. `+` `-`
 5. `<` `<=` `>` `>=`
@@ -158,19 +158,19 @@ if (condition) {
 }
 ```
 
-Les parenthèses sont facultatives. Le `else` est optionnel. Pour plusieurs cas :
+Les parenthèses sont facultatives. Le `else` est optionnel. Pour plusieurs cas, utilise `elif` :
 
 ```
 if (note >= 16) {
     print "Très bien";
+} elif (note >= 10) {
+    print "Admis";
 } else {
-    if (note >= 10) {
-        print "Admis";
-    } else {
-        print "Insuffisant";
-    }
+    print "Insuffisant";
 }
 ```
+
+`else if (cond) { }` est aussi accepté et équivaut à `elif`.
 
 ## while
 
@@ -181,6 +181,8 @@ while (condition) {
 ```
 
 La condition est testée avant chaque tour. La variable de contrôle doit évoluer dans le bloc, sinon le programme atteint la limite d'instructions : « Limite d'instructions atteinte. »
+
+`halt;` sort de la boucle, `continue;` repasse au test de la condition.
 
 ## for ... in
 
@@ -195,10 +197,52 @@ for element in liste {
 - Ne fonctionne pas directement sur une chaîne : utilise `while` avec `len` et un compteur.
 - Ne modifie pas la liste pendant qu'elle est parcourue (ajout avec `append` = boucle infinie). Construis une nouvelle liste.
 - Le corps est limité par la même limite d'instructions que `while`.
+- `halt;` sort de la boucle, `continue;` passe à l'élément suivant.
 
 ## Bloc simple
 
 `{ ... }` seul est un bloc, exécuté une fois.
+
+## halt et continue
+
+- `halt;` sort de la boucle `while` ou `for` la plus proche (équivalent de `break`).
+- `continue;` passe au tour suivant.
+- Hors boucle, c'est une erreur de compilation : « halt hors d'une boucle. ».
+- Dans un bloc `attempt`, les deux referment proprement le bloc protégé.
+
+## Répéter une fonction : `f[n](args)`
+
+- Si `f` est une fonction déclarée avec `func` dans le fichier, `f[n](args)` l'exécute `n` fois avec les mêmes arguments, et renvoie le résultat de la dernière exécution.
+- `f[n];` sans parenthèses appelle `f` sans argument, `n` fois.
+- `n` peut être une expression. Les arguments sont évalués à chaque tour.
+- Une variable ne peut pas être répétée : seules les fonctions déclarées dans le fichier le peuvent.
+
+```
+func dire(nom) {
+    print "salut " + nom;
+    return 1;
+}
+dire[2]("Ada");   // salut Ada, puis salut Ada
+```
+
+## Lire un élément : `liste[i]`
+
+- `liste[i]` équivaut à `get(liste, i)`. Erreur si `i` est hors limites.
+- Le compilateur choisit : si le nom est une fonction déclarée, `[n]` répète l'appel ; sinon, il lit un élément.
+
+## attempt / rescue : gérer une erreur
+
+```
+attempt {
+    let z = 1 / 0;
+} rescue (e) {
+    print "erreur : " + e;   // erreur : Division par zero.
+}
+```
+
+- Si une erreur du runtime survient dans le bloc `attempt` (division par zéro, index hors limites, texte converti en entier, appel invalide...), le bloc `rescue` s'exécute. `e` contient le message d'erreur.
+- `return`, `halt` et `continue` fonctionnent dans `attempt`.
+- Non interceptables : les limites (« Limite d'instructions atteinte », « Limite Auron invalide »), et les erreurs de compilation (`;` manquant, etc.), qui arrivent avant l'exécution.
 
 # Fonctions utilisateur
 
@@ -253,6 +297,7 @@ Règles :
 - `super.methode(args)` appelle la méthode du parent.
 - `obj.type()` renvoie le nom de la classe. C'est la seule méthode intégrée.
 - Champ absent : si une fonction `Type_get` existe, elle est appelée avec l'objet et le nom du champ ; sinon erreur « Attribut inconnu ».
+- Appel absent : `obj.nom(args)` sans méthode `nom` appelle aussi `Type_get(obj, "nom")`, puis appelle le résultat avec `args`. Sans `Type_get`, erreur « Methode inconnue ».
 - Objet appelable : si une fonction `Type_call` existe, `obj(args)` l'appelle avec l'objet et une liste d'arguments.
 - Une méthode ou une classe ne peut pas être déclarée deux fois.
 
@@ -412,7 +457,7 @@ Signature `r(args)` : `r` est le type de retour, chaque lettre des arguments. Ty
 Signatures prises en charge (seules celles-ci sont acceptées) :
 `v()` `i()` `q()` `d()` `p()` `i(i)` `i(ii)` `i(iii)` `i(iiii)` `i(s)` `i(ss)` `q(q)` `q(qq)` `q(s)` `d(d)` `d(dd)` `p(p)` `p(q)` `s(s)` `v(i)` `v(p)` `v(s)` `v(ii)` `v(iii)` `v(iiii)`
 
-Le détail est dans le header `cprofile.aurh`.
+Le détail est dans le header `cprofile.aurh` (v3) : `CLoad`, `CClose`, `CRun`, `CRunAs`. Avec le runtime v2, `test.addition(2, 3)` et `test.salut.s("Ada")` fonctionnent directement, via `CLib_get` et `CFunc_get`.
 
 ```
 let lib = AuronCLoad("C:\\bibli\\mathc.dll");
@@ -493,7 +538,7 @@ Règles :
 - `build` et `--exe` attendent un fichier `.aur`.
 - Un `.aurb` provient d'une source de confiance : le format n'est pas signé.
 - Un exécutable sans programme intégré affiche l'aide ; un exécutable avec programme l'exécute directement.
-- Le format `.aurb` est un texte qui commence par `AURB 5`.
+- Le format `.aurb` est un texte qui commence par `AURB 6`.
 
 # Variables d'environnement
 
@@ -532,24 +577,29 @@ Une valeur hors plage provoque « Limite Auron invalide dans NOM ».
 | `Header introuvable` (AUR0101) | Chemin ou nom de header faux | Vérifie le chemin relatif et l'extension `.aurh` |
 | `Cycle detecte dans les headers` | Include circulaire | Sépare le code commun dans un troisième header |
 | `Limite Auron invalide dans ...` | Variable d'environnement hors plage | Corrige la valeur |
+| `halt hors d'une boucle.` / `continue hors d'une boucle.` | `halt` ou `continue` hors `while`/`for` | Place-le dans une boucle, ou utilise `return` |
+| `il manque 'rescue' apres attempt.` | `attempt { }` sans `rescue` | Ajoute `rescue (e) { }` |
+| `Methode inconnue : nom (classe X).` | `obj.nom(args)` sans méthode, et sans `X_get` | Ajoute une méthode `nom`, ou `func X_get(obj, nom)` |
+| `Attribut inconnu : nom (objet X).` | `obj.nom` sans champ, et sans `X_get` | Ajoute le champ, ou `func X_get(obj, nom)` |
 
 # Pièges fréquents
 
 1. `"texte" + 5` est une erreur : utilise `str(5)`.
 2. `input` renvoie du texte : `saisie * 2` est une erreur ; `int(saisie) * 2` marche.
 3. `=` affecte, `==` compare. Dans un `if` ou un `while`, utilise `==`.
-4. `else if` et `elif` n'existent pas.
-5. `liste[0]` n'existe pas : `get(liste, 0)`.
+4. `elif` existe, et `else if` est accepté comme équivalent.
+5. `liste[0]` lit l'élément 0 ; pour écrire, `set(liste, 0, v)`.
 6. `==` sur deux listes renvoie toujours `false`.
 7. `null` n'est pas un littéral : `let x = null;` est une erreur.
 8. `len("é")` vaut 2 (octets).
-9. `break` et `continue` n'existent pas.
+9. `break` n'existe pas : utilise `halt;`. `continue;` existe.
 10. Ajouter à une liste pendant un `for` sur cette liste ne termine jamais.
 11. Un `let` dans une fonction crée une variable globale ; `private` reste locale.
 12. `private` hors fonction est refusé.
 13. Les méthodes d'une classe ne peuvent pas être imbriquées dans une fonction, ni une classe dans un bloc.
 14. Une fonction de rappel de bouton graphique ne doit pas avoir de paramètre.
 15. `AuronCCall` accepte 1 à 5 arguments au total, handle compris.
+16. `f[2]` exécute la fonction `f` deux fois ; `liste[2]` lit l'élément 2.
 
 # Exemples de référence
 
