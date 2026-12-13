@@ -338,7 +338,16 @@ include "Math.aurh";
 ```
 aur --install=nom
 aur --uninstall=nom
+aur --list
+aur --update=nom
+aur --update=all
 ```
+
+- `--install` ignore un module déjà installé et valide. Un module installé mais invalide est réinstallé automatiquement.
+- `--list` affiche les modules installés, avec leur état (`valide` ou `INVALIDE`).
+- `--update=nom` retélécharge le module même s'il est déjà installé. `--update=all` fait la même chose pour tous les modules installés, et renvoie une erreur si l'un d'eux échoue.
+- Sous Linux et macOS, le téléchargement utilise `curl`, qui doit être installé. Sous Windows, il utilise WinHTTP.
+- La commande `aur` n'est ajoutée au PATH automatiquement que sous Windows.
 
 - Le nom : lettres minuscules, chiffres, `-` ou `_`, 48 caractères maximum.
 - Le module est compilé avant installation ; un fichier invalide n'est jamais installé.
